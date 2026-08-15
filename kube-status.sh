@@ -176,8 +176,13 @@ fi
 
 PODS_TOTAL=$(grep -c . <<<"$PODS")
 
+# NF > 0 is load-bearing: a here-string built from an empty $PODS still feeds
+# awk one empty record, whose empty status matches none of the healthy ones and
+# would report a phantom unhealthy pod named "/". A cluster with no pods
+# visible to this user prints "No resources found" on stderr and nothing on
+# stdout, so this is reachable on any empty or heavily RBAC-scoped cluster.
 BAD_LIST="$(awk '
-  {
+  NF > 0 {
     ready = $3; status = $4
     split(ready, r, "/")
     unhealthy = 0

@@ -29,6 +29,14 @@ BarWidget {
   readonly property color urgentColor: bar ? bar.urgent : Color.urgent
   readonly property color dimColor: Qt.darker(barFg, 1.55)
 
+  // Warn sits between accent and urgent rather than reusing either. On an
+  // icon-only bar the glyph carries production as well as health, so a warn
+  // that painted plain accent would be indistinguishable from a perfectly
+  // healthy production cluster — losing the warning exactly where there is no
+  // name to fall back on.
+  readonly property color warnColor: Qt.tint(Color.accent,
+                                             Qt.rgba(urgentColor.r, urgentColor.g, urgentColor.b, 0.65))
+
   // The glyph reports health, the name reports identity. Splitting them keeps
   // the name calm — production is a standing fact, not an alarm — and reserves
   // the alarm colour for something actually being wrong.
@@ -36,8 +44,9 @@ BarWidget {
     var role = Model.glyphRole(health, service.isProd, iconOnly)
     if (role === "bad") return urgentColor
     if (role === "unknown") return dimColor
+    if (role === "warn") return warnColor
     // accent is the theme's attention-without-alarm tone; urgent is its alarm.
-    if (role === "warn" || role === "prod") return Color.accent
+    if (role === "prod") return Color.accent
     return barFg
   }
 
@@ -58,13 +67,24 @@ BarWidget {
     return s.length === 9 ? "#" + s.substr(3) : s
   }
 
+  // The label is rich text, and a context name is an arbitrary string from the
+  // user's kubeconfig. An unescaped "&" is an invalid entity and an unescaped
+  // "<" swallows the rest of the label, so a context called "dev<staging"
+  // would render as nothing at all.
+  function escapeMarkup(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+  }
+
   readonly property string label: {
     // Raw state, not shownState: the glyph reports reachability, which is a
     // fact about now rather than about the cluster we just switched away from.
     var g = Model.glyphChar(service.state)
     var glyph = "<font color=\"" + hex(glyphColor) + "\">" + g + "</font>"
     if (iconOnly || contextName === "") return glyph
-    var name = "<font color=\"" + hex(textColor) + "\">" + contextName + "</font>"
+    var name = "<font color=\"" + hex(textColor) + "\">" + escapeMarkup(contextName) + "</font>"
     if (emphasise) name = "<b>" + name + "</b>"
     return glyph + " " + name
   }

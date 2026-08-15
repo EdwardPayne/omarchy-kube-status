@@ -1,7 +1,7 @@
 # Kubernetes Status
 
 An Omarchy bar widget that shows **which kubectl context is live**, with production
-highlighted in your theme's urgent color, and cluster health in a popup.
+highlighted in your theme's accent colour, and cluster health in a popup.
 
 The problem it solves is not monitoring. It is that `kubectl` acts on whichever context
 happens to be current, in every terminal, in every project — and nothing on screen says
@@ -28,7 +28,7 @@ expiry warnings. `k9s` is optional and powers the panel's one action.
 | Left click | Open or close the details panel |
 | Right click | Force a re-check now |
 | `r` in the panel | Refresh |
-| `k` in the panel, or Enter | Open the cluster in k9s |
+| `o`, Enter, or Space in the panel | Open the cluster in k9s |
 | `Esc` | Close |
 
 The bar splits its two jobs across two elements, rather than tinting one label with both.
@@ -43,7 +43,7 @@ type a command.
 | Glyph | Meaning |
 |---|---|
 | 󱃾 normal | healthy |
-| 󱃾 accent | worth a look — unhealthy pods, or a client cert expiring within 30 days |
+| 󱃾 accent-red | worth a look — unhealthy pods, or a client cert expiring soon |
 | 󱃾 urgent | actually broken — a node down, an expired cert, or authorization refused |
 | 󰌘 dim | cannot reach the cluster from here |
 
@@ -53,7 +53,9 @@ rare. A dimmed copy of the normal glyph would read as "switched off", which is a
 and wrong message — hence a separate disconnect icon.
 
 Icon-only bars (vertical, or `showContextLabel: false`) have no name to colour, so there
-the glyph carries production too, but never at the cost of a health signal.
+the glyph carries production as well. Warn is deliberately a blend leaning towards the
+alarm colour rather than plain accent, so that on those bars a production cluster with
+something wrong is still distinguishable from a healthy one.
 
 The context label comes straight from your kubeconfig, watched for changes, so
 `kubectl config use-context` in any terminal is reflected in about a second without

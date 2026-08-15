@@ -250,6 +250,25 @@ test("a stale switch must not report the old cluster as healthy", function () {
   assert.strictEqual(M.healthLevel(M.defaultState()), "unknown")
 })
 
+test("a pending state must not be rendered as an error", function () {
+  // Regression: the panel gated its error row on !ok alone. defaultState is
+  // ok:false with an empty reason, and reasonLabel("") is "Unknown error", so
+  // every context switch flashed a red error for a healthy cluster. The panel
+  // now checks pending first; this pins the two facts that made it possible.
+  var blank = M.defaultState()
+  assert.strictEqual(blank.ok, false)
+  assert.strictEqual(blank.pending, true)
+  assert.strictEqual(M.reasonLabel(blank.reason), "Unknown error")
+})
+
+test("relativeTime treats a clamped zero delta as recent, not never", function () {
+  // The panel clamps now-lastCheckedAt at 0, because a check landing between
+  // one-second ticks is briefly in the future and would read "never" right
+  // after succeeding.
+  assert.strictEqual(M.relativeTime(0), "just now")
+  assert.strictEqual(M.relativeTime(Math.max(0, -250)), "just now")
+})
+
 test("reasonLabel never returns empty for an unknown code", function () {
   assert.ok(M.reasonLabel("wat").length > 0)
   assert.ok(M.reasonLabel("").length > 0)

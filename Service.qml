@@ -35,9 +35,17 @@ Item {
 
   // A user plugin cannot lean on OMARCHY_PATH the way a first-party one does,
   // so locate the helper relative to this file.
+  // decodeURIComponent is not decoration: Qt.resolvedUrl returns a URL, so a
+  // home directory containing a space arrives as %20 and bash cannot open the
+  // resulting path — which surfaces only as a permanent, unexplained
+  // "kubectl error".
   readonly property string pluginDir: {
-    var dir = String(Qt.resolvedUrl("."))
-    return dir.replace(/^file:\/\//, "").replace(/\/$/, "")
+    var dir = String(Qt.resolvedUrl(".")).replace(/^file:\/\//, "").replace(/\/$/, "")
+    try {
+      return decodeURIComponent(dir)
+    } catch (e) {
+      return dir
+    }
   }
   readonly property string helperPath: pluginDir + "/kube-status.sh"
 
@@ -65,12 +73,23 @@ Item {
     return value === undefined || value === null ? fallback : value
   }
 
+  // Set when a refresh is asked for while one is already running, so the
+  // request is deferred rather than dropped. Without it a context switch made
+  // while the previous poll is still grinding through its timeout — precisely
+  // when the old cluster is unreachable, i.e. the common case — leaves the
+  // widget blank until the next tick, up to refreshIntervalSec away.
+  property bool pendingRefresh: false
+
   // The in-flight guard is not politeness. kubectl can hang past its own
   // --request-timeout on a black-holed API server, so without this a poll
   // against a cluster behind a dropped VPN would leave one stuck process per
   // interval for as long as the session lasts.
   function refresh() {
-    if (statusProc.running) return
+    if (statusProc.running) {
+      pendingRefresh = true
+      return
+    }
+    pendingRefresh = false
     checking = true
     statusProc.command = ["bash", root.helperPath,
                           String(root.commandTimeoutSec),
@@ -115,6 +134,10 @@ Item {
       // produced one — the file is the faster and more authoritative source,
       // and letting a slow result overwrite it would reintroduce the lag.
       if (root.kubeContext === "" && root.state.context !== "") root.kubeContext = root.state.context
+
+      // A request that arrived mid-poll describes a different cluster than the
+      // one this result is about, so serve it now rather than at the next tick.
+      if (root.pendingRefresh) Qt.callLater(root.refresh)
     }
   }
 

@@ -48,8 +48,16 @@ Panel {
     var at = service ? service.lastCheckedAt : 0
     if (!at) return "never"
     if (service && service.checking) return "checking…"
-    return Model.relativeTime(now - at)
+    // `now` only advances on the 1s timer, so a check landing just after the
+    // panel opens is briefly in the future. Clamped, because relativeTime maps
+    // a negative delta to "never" — the opposite of what just happened.
+    return Model.relativeTime(Math.max(0, now - at))
   }
+
+  // A blank state means "no answer yet", not "an error nobody named". Without
+  // the pending guard, reasonLabel("") paints a red "Unknown error" every time
+  // the context changes, for as long as the new cluster takes to answer.
+  readonly property bool hasProblem: !root.state.pending && !root.state.ok
 
   function switchPanel(direction) {
     if (root.bar && typeof root.bar.switchPanelFrom === "function")
@@ -99,7 +107,9 @@ Panel {
       onActivateRequested: root.launchK9s()
       onTextKey: function (t) {
         if (t === "r" || t === "R") { if (root.service) root.service.refresh() }
-        else if (t === "k" || t === "K") root.launchK9s()
+        // Not "k": PanelKeyCatcher claims h/j/k/l for vim navigation and
+        // accepts the event before textKey ever fires.
+        else if (t === "o" || t === "O") root.launchK9s()
       }
 
       Column {
@@ -198,7 +208,7 @@ Panel {
         Column {
           width: parent.width
           spacing: Style.space(3)
-          visible: !root.state.ok || root.state.badPods.length > 0 || root.state.certExpiringSoon
+          visible: root.hasProblem || root.state.badPods.length > 0 || root.state.certExpiringSoon
 
           PanelSeparator {
             width: parent.width
@@ -207,7 +217,7 @@ Panel {
 
           Text {
             width: parent.width
-            visible: !root.state.ok
+            visible: root.hasProblem
             text: Model.reasonLabel(root.state.reason)
             color: root.urgent
             font.family: root.fontFamily
