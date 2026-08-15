@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.edwardpayne.kube-status",
+  "name": "Kubernetes Status",
+  "version": "0.1.0",
+  "author": "Marcus Edvardsson",
+  "license": "MIT",
+  "description": "Shows which kubectl context is live — production highlighted — with cluster health in a popup.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Kubernetes Status",
+    "description": "Current kubectl context with node and pod health.",
+    "category": "Developer Tools",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "refreshIntervalSec": 60,
+      "commandTimeoutSec": 8,
+      "certWarnDays": 30,
+      "maxBadPods": 5,
+      "prodPattern": "prod",
+      "showContextLabel": true,
+      "k9sCommand": "k9s"
+    },
+    "schema": [
+      {
+        "key": "refreshIntervalSec",
+        "type": "integer",
+        "label": "Refresh interval (seconds)",
+        "description": "How often to poll cluster health. The context name updates instantly regardless.",
+        "min": 15,
+        "max": 3600,
+        "step": 5,
+        "defaultValue": 60
+      },
+      {
+        "key": "commandTimeoutSec",
+        "type": "integer",
+        "label": "kubectl timeout (seconds)",
+        "description": "Hard ceiling on every kubectl call. Raise on a slow link.",
+        "min": 3,
+        "max": 30,
+        "step": 1,
+        "defaultValue": 8
+      },
+      {
+        "key": "certWarnDays",
+        "type": "integer",
+        "label": "Warn before client cert expires (days)",
+        "description": "Raise this if your cluster issues long-lived client certificates.",
+        "min": 1,
+        "max": 365,
+        "step": 5,
+        "defaultValue": 30
+      },
+      {
+        "key": "maxBadPods",
+        "type": "integer",
+        "label": "Unhealthy pods to list",
+        "description": "How many to name in the panel. The count is always exact.",
+        "min": 1,
+        "max": 50,
+        "step": 1,
+        "defaultValue": 5
+      },
+      {
+        "key": "prodPattern",
+        "type": "string",
+        "label": "Production match",
+        "description": "Case-insensitive substring of the context name. Empty disables the highlight.",
+        "defaultValue": "prod"
+      },
+      {
+        "key": "showContextLabel",
+        "type": "boolean",
+        "label": "Show context name in the bar",
+        "description": "Off renders icon-only. Vertical bars are always icon-only.",
+        "defaultValue": true
+      },
+      {
+        "key": "k9sCommand",
+        "type": "string",
+        "label": "Cluster browser command",
+        "description": "Launched in a floating terminal by the panel button.",
+        "defaultValue": "k9s"
+      }
+    ]
+  }
+}
