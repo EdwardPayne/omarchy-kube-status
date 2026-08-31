@@ -123,8 +123,14 @@ Panel {
           width: parent.width
           spacing: Style.space(2)
 
+          // Context, server, namespace, and pod names are arbitrary external
+          // strings. Qt's default AutoText silently promotes anything
+          // HTML-looking to rich text, which both garbles the display and lets
+          // an <img> tag trigger an outbound fetch — pin every Text that
+          // renders one of them to PlainText.
           Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: root.context !== "" ? root.context : "No current context"
             color: root.headlineColor
             font.family: root.fontFamily
@@ -145,6 +151,7 @@ Panel {
           Text {
             width: parent.width
             visible: root.state.server !== ""
+            textFormat: Text.PlainText
             text: root.state.server
             color: root.dim
             font.family: root.fontFamily
@@ -193,6 +200,7 @@ Panel {
                 anchors.right: parent.right
                 width: parent.width - keyLabel.implicitWidth - Style.space(12)
                 horizontalAlignment: Text.AlignRight
+                textFormat: Text.PlainText
                 text: parent.modelData.value
                 color: root.foreground
                 font.family: root.fontFamily
@@ -241,6 +249,7 @@ Panel {
             Text {
               required property var modelData
               width: content.width
+              textFormat: Text.PlainText
               text: modelData.name + "  " + modelData.status
               color: root.urgent
               font.family: root.fontFamily

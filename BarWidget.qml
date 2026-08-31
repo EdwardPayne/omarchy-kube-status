@@ -62,33 +62,6 @@ BarWidget {
   // production indistinguishable by colour alone — so carry weight too.
   readonly property bool emphasise: service.isProd
 
-  function hex(c) {
-    var s = String(c)
-    return s.length === 9 ? "#" + s.substr(3) : s
-  }
-
-  // The label is rich text, and a context name is an arbitrary string from the
-  // user's kubeconfig. An unescaped "&" is an invalid entity and an unescaped
-  // "<" swallows the rest of the label, so a context called "dev<staging"
-  // would render as nothing at all.
-  function escapeMarkup(value) {
-    return String(value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-  }
-
-  readonly property string label: {
-    // Raw state, not shownState: the glyph reports reachability, which is a
-    // fact about now rather than about the cluster we just switched away from.
-    var g = Model.glyphChar(service.state)
-    var glyph = "<font color=\"" + hex(glyphColor) + "\">" + g + "</font>"
-    if (iconOnly || contextName === "") return glyph
-    var name = "<font color=\"" + hex(textColor) + "\">" + escapeMarkup(contextName) + "</font>"
-    if (emphasise) name = "<b>" + name + "</b>"
-    return glyph + " " + name
-  }
-
   function open() { if (panelLoader.item) panelLoader.item.open() }
   function close() { if (panelLoader.item) panelLoader.item.close() }
   function toggle() { if (panelLoader.item) panelLoader.item.toggle() }
@@ -106,8 +79,9 @@ BarWidget {
   }
 
   // The dot the bar draws under an open widget: match the label's painted
-  // width horizontally, one icon slot vertically, as the clock does.
-  readonly property real openPanelIndicatorWidth: button.labelWidth
+  // width horizontally, one icon slot vertically, as the clock does. The
+  // button's own labelWidth is zero here because we paint the label ourselves.
+  readonly property real openPanelIndicatorWidth: contentRow.implicitWidth
   readonly property real openPanelIndicatorHeight: Math.max(Style.space(10), Math.round(Style.bar.iconSlot * 0.55))
 
   implicitWidth: button.implicitWidth
@@ -135,7 +109,16 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.label
+    // The button's built-in label is pinned to Text.PlainText (omarchy
+    // 3af7675, "Require textFormat declaration for all Text elements"), so a
+    // two-tone label can no longer be smuggled in as rich-text markup. Hide
+    // the label and paint glyph and name as real Text items instead; the
+    // button still provides sizing, tooltip, and clicks.
+    text: ""
+    hasVisualContent: true
+    labelVisible: false
+    fixedWidth: root.vertical ? -1 : Math.max(12, contentRow.implicitWidth + button.scaledHorizontalMargin * 2)
+    fixedHeight: root.vertical ? Math.max(12, contentRow.implicitHeight + button.scaledVerticalPadding * 2) : -1
     foreground: root.barFg
     tooltipText: Model.tooltipText(service.shownState, service.isProd, service.displayContext)
     onPressed: function (buttonCode) {
@@ -144,6 +127,54 @@ BarWidget {
       // not worth the saved keystroke.
       if (buttonCode === Qt.RightButton) root.refresh()
       else root.toggle()
+    }
+
+    // Sized from a real space so the gap matches what the old single-string
+    // label drew between glyph and name.
+    TextMetrics {
+      id: spaceMetrics
+      font.family: button.fontFamily
+      font.pixelSize: button.fontSize
+      text: " "
+    }
+
+    Row {
+      id: contentRow
+      anchors.centerIn: parent
+      spacing: spaceMetrics.advanceWidth
+
+      Text {
+        textFormat: Text.PlainText
+        // Raw state, not shownState: the glyph reports reachability, which is
+        // a fact about now rather than about the cluster we just switched
+        // away from.
+        text: Model.glyphChar(service.state)
+        color: root.glyphColor
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+        renderType: Text.NativeRendering
+
+        Behavior on color {
+          enabled: !root.bar || root.bar.foregroundAnimationEnabled
+          ColorAnimation { duration: 160 }
+        }
+      }
+
+      Text {
+        visible: !root.iconOnly && root.contextName !== ""
+        textFormat: Text.PlainText
+        text: root.contextName
+        color: root.textColor
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+        font.bold: root.emphasise
+        renderType: Text.NativeRendering
+
+        Behavior on color {
+          enabled: !root.bar || root.bar.foregroundAnimationEnabled
+          ColorAnimation { duration: 160 }
+        }
+      }
     }
   }
 }
