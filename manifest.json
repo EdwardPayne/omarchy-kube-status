@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.edwardpayne.kube-status",
   "name": "Kubernetes Status",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "Marcus Edvardsson",
   "license": "MIT",
   "description": "Shows which kubectl context is live — production highlighted — with cluster health in a popup.",

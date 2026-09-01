@@ -62,31 +62,14 @@ BarWidget {
   // production indistinguishable by colour alone — so carry weight too.
   readonly property bool emphasise: service.isProd
 
-  function hex(c) {
-    var s = String(c)
-    return s.length === 9 ? "#" + s.substr(3) : s
-  }
-
-  // The label is rich text, and a context name is an arbitrary string from the
-  // user's kubeconfig. An unescaped "&" is an invalid entity and an unescaped
-  // "<" swallows the rest of the label, so a context called "dev<staging"
-  // would render as nothing at all.
-  function escapeMarkup(value) {
-    return String(value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-  }
-
-  readonly property string label: {
-    // Raw state, not shownState: the glyph reports reachability, which is a
-    // fact about now rather than about the cluster we just switched away from.
+  // The bar's WidgetButton renders its label as plain text, so the glyph and
+  // the context name are drawn as two Text items below rather than as one
+  // rich-text string. This copy is still handed to the button: it drives
+  // hasVisualContent and, on a vertical bar, the button's implicit height.
+  readonly property string plainLabel: {
     var g = Model.glyphChar(service.state)
-    var glyph = "<font color=\"" + hex(glyphColor) + "\">" + g + "</font>"
-    if (iconOnly || contextName === "") return glyph
-    var name = "<font color=\"" + hex(textColor) + "\">" + escapeMarkup(contextName) + "</font>"
-    if (emphasise) name = "<b>" + name + "</b>"
-    return glyph + " " + name
+    if (iconOnly || contextName === "") return g
+    return g + " " + contextName
   }
 
   function open() { if (panelLoader.item) panelLoader.item.open() }
@@ -107,7 +90,7 @@ BarWidget {
 
   // The dot the bar draws under an open widget: match the label's painted
   // width horizontally, one icon slot vertically, as the clock does.
-  readonly property real openPanelIndicatorWidth: button.labelWidth
+  readonly property real openPanelIndicatorWidth: labelRow.width
   readonly property real openPanelIndicatorHeight: Math.max(Style.space(10), Math.round(Style.bar.iconSlot * 0.55))
 
   implicitWidth: button.implicitWidth
@@ -135,7 +118,11 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.label
+    text: root.plainLabel
+    labelVisible: false
+    // The button sizes itself from its own (hidden) label, which cannot know
+    // about the bold weight production gets. Measure what is actually painted.
+    fixedWidth: root.vertical ? -1 : Math.ceil(labelRow.implicitWidth + button.scaledHorizontalMargin * 2)
     foreground: root.barFg
     tooltipText: Model.tooltipText(service.shownState, service.isProd, service.displayContext)
     onPressed: function (buttonCode) {
@@ -144,6 +131,46 @@ BarWidget {
       // not worth the saved keystroke.
       if (buttonCode === Qt.RightButton) root.refresh()
       else root.toggle()
+    }
+
+    // Reproduces the single space the label used to carry between glyph and
+    // name, in the font that actually paints it.
+    TextMetrics {
+      id: spaceMetrics
+      font.family: button.fontFamily
+      font.pixelSize: button.fontSize
+      text: " "
+    }
+
+    Row {
+      id: labelRow
+      anchors.centerIn: parent
+      spacing: spaceMetrics.advanceWidth
+
+      Text {
+        textFormat: Text.PlainText
+        // Raw state, not shownState: the glyph reports reachability, which is
+        // a fact about now rather than about the cluster we just switched
+        // away from.
+        text: Model.glyphChar(service.state)
+        color: root.glyphColor
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+        renderType: Text.NativeRendering
+        verticalAlignment: Text.AlignVCenter
+      }
+
+      Text {
+        visible: !root.iconOnly && root.contextName !== ""
+        textFormat: Text.PlainText
+        text: root.contextName
+        color: root.textColor
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+        font.bold: root.emphasise
+        renderType: Text.NativeRendering
+        verticalAlignment: Text.AlignVCenter
+      }
     }
   }
 }
